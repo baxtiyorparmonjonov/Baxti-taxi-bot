@@ -1,0 +1,18 @@
+{
+  "users": [
+    {
+      "id": 6750829975,
+      "name": "Oʻlmasoy",
+      "username": ""
+    }
+  ],
+  "drivers": [
+    {
+      "id": 6750829975,
+      "name": "Oʻlmasoy",
+      "approved": false
+    }
+  ],
+  "orders": [],
+  "nextOrderId": 1
+}

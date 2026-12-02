@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="uz">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Baxti TAXI - Xarita</title>
+
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #101827;
+            color: white;
+        }
+
+        .header {
+            padding: 18px;
+            background: #172438;
+        }
+
+        .header h2 {
+            font-size: 22px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            color: #aab8ca;
+            font-size: 13px;
+        }
+
+        .controls {
+            padding: 15px;
+            display: grid;
+            gap: 10px;
+        }
+
+        .select-btn {
+            border: 1px solid #34445c;
+            padding: 14px;
+            background: #1c2b40;
+            color: white;
+            border-radius: 12px;
+            text-align: left;
+            font-size: 15px;
+        }
+
+        .select-btn.active {
+            border: 2px solid #28c76f;
+            background: #203b38;
+        }
+
+        #map {
+            width: 100%;
+            height: 48vh;
+            min-height: 300px;
+        }
+
+        .info {
+            padding: 15px;
+            color: #c5d1df;
+            font-size: 14px;
+            line-height: 1.7;
+        }
+
+        .submit-btn {
+            margin: 0 15px 20px;
+            width: calc(100% - 30px);
+            padding: 16px;
+            background: #20bd70;
+            border: none;
+            color: white;
+            border-radius: 13px;
+            font-size: 17px;
+            font-weight: bold;
+        }
+
+        .submit-btn:disabled {
+            background: #526273;
+        }
+
+        .location-btn {
+            margin: 0 15px 12px;
+            width: calc(100% - 30px);
+            padding: 13px;
+            border: 1px solid #526273;
+            background: #24354b;
+            color: white;
+            border-radius: 12px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="header">
+        <h2>🚕 Baxti TAXI</h2>
+        <p>Safaringiz uchun manzillarni belgilang</p>
+    </div>
+
+    <div class="controls">
+        <button id="pickupBtn" class="select-btn active">
+            📍 Olib ketish joyini tanlash
+        </button>
+
+        <button id="destinationBtn" class="select-btn">
+            🏁 Boradigan manzilni tanlash
+        </button>
+    </div>
+
+    <div id="map"></div>
+
+    <button class="location-btn" id="myLocation">
+        📍 Mening joylashuvimni aniqlash
+    </button>
+
+    <div class="info">
+        <div id="pickupText">📍 Olish joyi: tanlanmagan</div>
+        <div id="destinationText">🏁 Manzil: tanlanmagan</div>
+        <div id="distanceText">📏 Masofa: hisoblanmagan</div>
+    </div>
+
+    <button id="submitBtn" class="submit-btn" disabled>
+        🚕 Buyurtma berish
+    </button>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+
+        tg.ready();
+        tg.expand();
+
+        // Guliston markazi
+        const map = L.map("map").setView([40.4897, 68.7842], 13);
+
+        L.tileLayer(
+            "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+            {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap contributors'
+            }
+        ).addTo(map);
+
+        let pickup = null;
+        let destination = null;
+        let pickupMarker = null;
+        let destinationMarker = null;
+        let selected = "pickup";
+
+        const pickupBtn = document.getElementById("pickupBtn");
+        const destinationBtn = document.getElementById("destinationBtn");
+        const submitBtn = document.getElementById("submitBtn");
+
+        function selectMode(mode) {
+            selected = mode;
+
+            pickupBtn.classList.toggle("active", mode === "pickup");
+            destinationBtn.classList.toggle("active", mode === "destination");
+        }
+
+        pickupBtn.onclick = () => selectMode("pickup");
+        destinationBtn.onclick = () => selectMode("destination");
+
+        function updateInfo() {
+            document.getElementById("pickupText").textContent =
+                pickup
+                    ? `📍 Olish joyi: ${pickup.lat.toFixed(5)}, ${pickup.lng.toFixed(5)}`
+                    : "📍 Olish joyi: tanlanmagan";
+
+            document.getElementById("destinationText").textContent =
+                destination
+                    ? `🏁 Manzil: ${destination.lat.toFixed(5)}, ${destination.lng.toFixed(5)}`
+                    : "🏁 Manzil: tanlanmagan";
+
+            if (pickup && destination) {
+                const km = map.distance(
+                    [pickup.lat, pickup.lng],
+                    [destination.lat, destination.lng]
+                ) / 1000;
+
+                document.getElementById("distanceText").textContent =
+                    `📏 To'g'ri chiziq bo'yicha masofa: ${km.toFixed(2)} km`;
+            } else {
+                document.getElementById("distanceText").textContent =
+                    "📏 Masofa: hisoblanmagan";
+            }
+
+            submitBtn.disabled = !(pickup && destination);
+        }
+
+        map.on("click", function (event) {
+            const point = {
+                lat: event.latlng.lat,
+                lng: event.latlng.lng
+            };
+
+            if (selected === "pickup") {
+                pickup = point;
+
+                if (pickupMarker) {
+                    map.removeLayer(pickupMarker);
+                }
+
+                pickupMarker = L.marker([point.lat, point.lng])
+                    .addTo(map)
+                    .bindPopup("📍 Olib ketish joyi")
+                    .openPopup();
+
+                selectMode("destination");
+
+            } else {
+                destination = point;
+
+                if (destinationMarker) {
+                    map.removeLayer(destinationMarker);
+                }
+
+                destinationMarker = L.marker([point.lat, point.lng])
+                    .addTo(map)
+                    .bindPopup("🏁 Boradigan manzil")
+                    .openPopup();
+            }
+
+            updateInfo();
+        });
+
+        document.getElementById("myLocation").onclick = function () {
+            if (!navigator.geolocation) {
+                alert("Joylashuvni aniqlash qo'llab-quvvatlanmaydi.");
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                position => {
+                    const point = [
+                        position.coords.latitude,
+                        position.coords.longitude
+                    ];
+
+                    map.setView(point, 16);
+                    selectMode("pickup");
+
+                    pickup = {
+                        lat: point[0],
+                        lng: point[1]
+                    };
+
+                    if (pickupMarker) {
+                        map.removeLayer(pickupMarker);
+                    }
+
+                    pickupMarker = L.marker(point)
+                        .addTo(map)
+                        .bindPopup("📍 Sizning joylashuvingiz")
+                        .openPopup();
+
+                    updateInfo();
+                },
+                () => alert("Joylashuvga ruxsat berilmadi.")
+            );
+        };
+
+        submitBtn.onclick = function () {
+            if (!pickup || !destination) {
+                alert("Ikkala manzilni ham tanlang.");
+                return;
+            }
+
+            if (!window.Telegram || !tg.sendData) {
+                alert("Bu funksiya Telegram ichida ishlaydi.");
+                return;
+            }
+
+            const data = {
+                type: "taxi_order",
+                pickup,
+                destination
+            };
+
+            tg.sendData(JSON.stringify(data));
+        };
+
+        updateInfo();
+
+        setTimeout(() => map.invalidateSize(), 300);
+    </script>
+
+</body>
+
+</html>

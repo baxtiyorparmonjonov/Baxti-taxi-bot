@@ -1,0 +1,46 @@
+const { Markup } = require("telegraf");
+
+function mainMenu() {
+  return Markup.keyboard([
+    ["🚕 Taksi chaqirish"],
+    ["👨‍✈️ Haydovchi bo‘lish"],
+    ["📦 Haydovchi paneli"],
+    ["📋 Mening buyurtmalarim"],
+    ["ℹ️ Yordam"],
+  ]).resize();
+}
+
+function driverMenu() {
+  return Markup.keyboard([
+    ["📦 Yangi buyurtmalar"],
+    ["🟢 Faol buyurtmam"],
+    ["🚘 Mening profilim"],
+    ["⬅️ Bosh menyu"],
+  ]).resize();
+}
+
+function locationMenu(text) {
+  return Markup.keyboard([
+    [Markup.button.locationRequest(text)],
+    ["⬅️ Bosh menyu"],
+  ]).resize();
+}
+
+function contactMenu() {
+  return Markup.keyboard([
+    [Markup.button.contactRequest("📱 Telefon raqamni yuborish")],
+    ["⬅️ Bosh menyu"],
+  ]).resize();
+}
+
+function removeKeyboard() {
+  return Markup.removeKeyboard();
+}
+
+module.exports = {
+  mainMenu,
+  driverMenu,
+  locationMenu,
+  contactMenu,
+  removeKeyboard,
+};
