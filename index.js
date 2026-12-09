@@ -1,13 +1,13 @@
 // Baxti TAXI - Telegram bot + OpenStreetMap Mini App
 
-const { Telegraf, Markup, session } = require("telegraf");
-const http = require("http");
-const fs = require("fs");
-const path = require("path");
-require("dotenv").config();
+import { Telegraf, Markup, session } from "telegraf";
+import http from "http";
+import fs from "fs";
+import path from "path";
+import config from "./config.js";
 
-const config = require("./config");
-const db = require("./database/database");
+import db from "./database/database.js";
+import { mainMenu, driverMenu } from "./keyboards/buttons.js";
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
 

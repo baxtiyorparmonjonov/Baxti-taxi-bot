@@ -1,6 +1,7 @@
-require("dotenv").config();
+import dotenv from "dotenv";
+dotenv.config();
 
-module.exports = {
+export default {
   token: process.env.BOT_TOKEN || "",
 
   city: process.env.CITY || "Guliston",
