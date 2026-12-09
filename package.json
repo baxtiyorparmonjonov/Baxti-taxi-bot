@@ -4,8 +4,7 @@
   "description": "",
   "keywords": [],
   "license": "ISC",
-  "author": "",
-  "type": "module",
+  "author": "Baxtiyor Parmonjonov ",
   "main": "index.cjs",
   "scripts": {
     "start": "node index.cjs",
