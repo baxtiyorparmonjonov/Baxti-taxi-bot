@@ -4,10 +4,11 @@
   "description": "",
   "keywords": [],
   "license": "ISC",
+  "type": "module",
   "author": "Baxtiyor Parmonjonov ",
-  "main": "index.cjs",
+  "main": "index.mjs",
   "scripts": {
-    "start": "node index.cjs",
+    "start": "node index.mjs",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {
