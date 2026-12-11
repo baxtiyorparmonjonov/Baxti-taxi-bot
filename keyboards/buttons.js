@@ -1,6 +1,6 @@
 import { Markup } from "telegraf";
 
-export function mainMenu() {
+export function mainMenuButtons() {
   return Markup.keyboard([
     ["🚕 Taksi chaqirish"],
     ["👨‍✈️ Haydovchi bo‘lish"],
@@ -10,7 +10,7 @@ export function mainMenu() {
   ]).resize();
 }
 
-export function driverMenu() {
+export function driverMenuButtons() {
   return Markup.keyboard([
     ["📦 Yangi buyurtmalar"],
     ["🟢 Faol buyurtmam"],
