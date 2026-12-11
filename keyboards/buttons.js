@@ -3,10 +3,8 @@ import { Markup } from "telegraf";
 export function mainMenuButtons() {
   return Markup.keyboard([
     ["🚕 Taksi chaqirish"],
-    ["👨‍✈️ Haydovchi bo‘lish"],
     ["📦 Haydovchi paneli"],
-    ["📋 Mening buyurtmalarim"],
-    ["ℹ️ Yordam"],
+    ["👤 Mening profilim"],
   ]).resize();
 }
 
@@ -26,21 +24,13 @@ export function locationMenu(text) {
   ]).resize();
 }
 
-function contactMenu() {
+export function contactMenu() {
   return Markup.keyboard([
     [Markup.button.contactRequest("📱 Telefon raqamni yuborish")],
     ["⬅️ Bosh menyu"],
   ]).resize();
 }
 
-function removeKeyboard() {
+export function removeKeyboard() {
   return Markup.removeKeyboard();
 }
-
-module.exports = {
-  mainMenu,
-  driverMenu,
-  locationMenu,
-  contactMenu,
-  removeKeyboard,
-};

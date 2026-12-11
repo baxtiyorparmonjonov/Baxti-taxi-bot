@@ -4,20 +4,28 @@ import { Telegraf, Markup, session } from "telegraf";
 import http from "http";
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "node:url";
 import config from "./config.js";
 
 import db from "./database/database.js";
-import { mainMenu, driverMenu } from "./keyboards/buttons.js";
+import { mainMenuButtons, driverMenuButtons } from "./keyboards/buttons.js";
 
-const BOT_TOKEN = process.env.BOT_TOKEN;
+const BOT_TOKEN = config.token;
 
 if (!BOT_TOKEN) {
-  console.error("❌ .env faylida BOT_TOKEN topilmadi.");
+  console.error(
+    "❌ Telegram token topilmadi. TELEGRAM_BOT_TOKEN (yoki BOT_TOKEN, TELEGRAM_TOKEN, TOKEN) ni sozlang.",
+  );
   process.exit(1);
 }
 
 const bot = new Telegraf(BOT_TOKEN);
 bot.use(session());
+
+function safeErrorMessage(error) {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.split(BOT_TOKEN).join("[REDACTED]");
+}
 
 // Ma'lumotlar bazasi
 db.data = db.data || {};
@@ -46,20 +54,8 @@ const PRICE_PER_KM = Number(config.pricePerKm) || 3000;
 const MIN_FARE = Number(config.minFare) || 10000;
 const ROAD_FACTOR = Number(config.roadFactor) || 1.3;
 
-// Asosiy menyu
-const mainMenu = Markup.keyboard([
-  ["🚕 Taksi chaqirish"],
-  ["📦 Haydovchi paneli"],
-  ["👤 Mening profilim"],
-]).resize();
-
-// Haydovchi menyusi
-const driverMenu = Markup.keyboard([
-  ["📦 Yangi buyurtmalar"],
-  ["🟢 Faol buyurtmam"],
-  ["🚘 Mening profilim"],
-  ["⬅️ Bosh menyu"],
-]).resize();
+const mainMenu = mainMenuButtons();
+const driverMenu = driverMenuButtons();
 
 // Ma'lumotlarni saqlash
 function save() {
@@ -168,9 +164,9 @@ async function notifyDrivers(order) {
         ]),
       );
     } catch (error) {
-      console.log(
+      console.error(
         `Haydovchiga (${driver.id}) xabar yuborilmadi:`,
-        error.message,
+        safeErrorMessage(error),
       );
     }
   }
@@ -217,7 +213,8 @@ const miniAppUrl = process.env.MINI_APP_URL || "";
 // MINI APP UCHUN WEB SERVER
 // ==================================
 
-const publicDir = path.join(__dirname, "public");
+const appDirectory = path.dirname(fileURLToPath(import.meta.url));
+const publicDir = path.join(appDirectory, "public");
 
 const mimeTypes = {
   ".html": "text/html; charset=utf-8",
@@ -230,7 +227,14 @@ const mimeTypes = {
 };
 
 const webServer = http.createServer((req, res) => {
-  const requestPath = decodeURIComponent((req.url || "/").split("?")[0]);
+  let requestPath;
+
+  try {
+    requestPath = decodeURIComponent((req.url || "/").split("?")[0]);
+  } catch {
+    res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+    return res.end("Bad Request");
+  }
 
   const relativePath =
     requestPath === "/" ? "index.html" : requestPath.replace(/^\/+/, "");
@@ -270,6 +274,9 @@ const PORT = Number(process.env.PORT) || 3000;
 
 webServer.listen(PORT, () => {
   console.log(`🌐 Mini App web server ${PORT}-portda ishga tushdi.`);
+});
+webServer.on("error", (error) => {
+  console.error("Mini App web server xatosi:", error);
 });
 
 // ==================================
@@ -553,7 +560,10 @@ bot.on("text", async (ctx, next) => {
           ]),
         );
       } catch (error) {
-        console.log(`Adminga (${adminId}) xabar yuborilmadi:`, error.message);
+        console.error(
+          `Adminga (${adminId}) xabar yuborilmadi:`,
+          safeErrorMessage(error),
+        );
       }
     }
 
@@ -601,7 +611,9 @@ bot.action(/^accept_(\d+)$/, async (ctx) => {
         `📍 Olish joyi: ${osmLink(order.pickup)}\n` +
         `🏁 Manzil: ${osmLink(order.destination)}`,
     );
-  } catch (_) {}
+  } catch (error) {
+    console.error("Buyurtma xabarini yangilashda xato:", safeErrorMessage(error));
+  }
 
   try {
     await bot.telegram.sendMessage(
@@ -615,7 +627,10 @@ bot.action(/^accept_(\d+)$/, async (ctx) => {
         `🏁 Manzil: ${osmLink(order.destination)}`,
     );
   } catch (error) {
-    console.log("Mijozga haydovchi xabari yuborilmadi:", error.message);
+    console.error(
+      "Mijozga haydovchi xabari yuborilmadi:",
+      safeErrorMessage(error),
+    );
   }
 });
 
@@ -692,7 +707,9 @@ bot.action(/^finish_(\d+)$/, async (ctx) => {
 
   try {
     await ctx.editMessageText(`🏁 #${order.id} buyurtma yakunlandi.`);
-  } catch (_) {}
+  } catch (error) {
+    console.error("Buyurtma xabarini yangilashda xato:", safeErrorMessage(error));
+  }
 
   try {
     await bot.telegram.sendMessage(
@@ -700,7 +717,10 @@ bot.action(/^finish_(\d+)$/, async (ctx) => {
       "🏁 Safaringiz yakunlandi! Baxti TAXI xizmatidan foydalanganingiz uchun rahmat.",
     );
   } catch (error) {
-    console.log("Mijozga yakun xabari yuborilmadi:", error.message);
+    console.error(
+      "Mijozga yakun xabari yuborilmadi:",
+      safeErrorMessage(error),
+    );
   }
 });
 
@@ -785,7 +805,9 @@ bot.action(/^approve_(\d+)$/, async (ctx) => {
 
   try {
     await ctx.editMessageText("✅ Haydovchi tasdiqlandi.");
-  } catch (_) {}
+  } catch (error) {
+    console.error("Ariza xabarini yangilashda xato:", safeErrorMessage(error));
+  }
 
   try {
     await bot.telegram.sendMessage(
@@ -794,7 +816,10 @@ bot.action(/^approve_(\d+)$/, async (ctx) => {
       driverMenu,
     );
   } catch (error) {
-    console.log("Haydovchiga tasdiq xabari yuborilmadi:", error.message);
+    console.error(
+      "Haydovchiga tasdiq xabari yuborilmadi:",
+      safeErrorMessage(error),
+    );
   }
 });
 
@@ -818,7 +843,9 @@ bot.action(/^reject_(\d+)$/, async (ctx) => {
 
   try {
     await ctx.editMessageText("❌ Haydovchi arizasi rad etildi.");
-  } catch (_) {}
+  } catch (error) {
+    console.error("Ariza xabarini yangilashda xato:", safeErrorMessage(error));
+  }
 
   try {
     await bot.telegram.sendMessage(
@@ -826,7 +853,10 @@ bot.action(/^reject_(\d+)$/, async (ctx) => {
       "❌ Afsuski, haydovchilik arizangiz rad etildi.",
     );
   } catch (error) {
-    console.log("Haydovchiga rad xabari yuborilmadi:", error.message);
+    console.error(
+      "Haydovchiga rad xabari yuborilmadi:",
+      safeErrorMessage(error),
+    );
   }
 });
 
@@ -902,10 +932,17 @@ bot.command("drivers", (ctx) => {
 // ==================================
 
 bot.catch((error, ctx) => {
-  console.error("Bot xatosi:", error);
+  console.error("Bot xatosi:", safeErrorMessage(error));
 
   if (ctx && ctx.chat) {
-    ctx.reply("⚠️ Xatolik yuz berdi. Qayta urinib ko'ring.").catch(() => {});
+    ctx
+      .reply("⚠️ Xatolik yuz berdi. Qayta urinib ko'ring.")
+      .catch((replyError) =>
+        console.error(
+          "Xatolik xabarini yuborishda xato:",
+          safeErrorMessage(replyError),
+        ),
+      );
   }
 });
 
@@ -915,7 +952,13 @@ bot
     console.log("🚕 Baxti TAXI bot ishga tushdi!");
   })
   .catch((error) => {
-    console.error("Botni ishga tushirishda xato:", error);
+    console.error(
+      "Botni ishga tushirishda xato:",
+      safeErrorMessage(error),
+    );
+    webServer.close(() => {
+      process.exitCode = 1;
+    });
   });
 
 // Dasturni toza yopish

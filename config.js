@@ -1,8 +1,21 @@
-import dotenv from "dotenv";
-dotenv.config();
+if (process.env.NODE_ENV !== "production") {
+  try {
+    const dotenv = await import("dotenv");
+    dotenv.config();
+  } catch (error) {
+    if (error.code !== "ERR_MODULE_NOT_FOUND") {
+      throw error;
+    }
+  }
+}
 
 export default {
-  token: process.env.BOT_TOKEN || "",
+  token:
+    process.env.TELEGRAM_BOT_TOKEN ||
+    process.env.BOT_TOKEN ||
+    process.env.TELEGRAM_TOKEN ||
+    process.env.TOKEN ||
+    "",
 
   city: process.env.CITY || "Guliston",
 
